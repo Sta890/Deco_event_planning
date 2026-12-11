@@ -1,0 +1,38 @@
+# Stack Docker de développement
+
+Depuis `Backend/` :
+
+```bash
+docker compose -f infras/compose.yml up -d --build   # démarrer
+docker compose -f infras/compose.yml logs -f api     # suivre le backend
+docker compose -f infras/compose.yml down            # arrêter (données conservées)
+docker compose -f infras/compose.yml down -v         # arrêter et effacer base + cache Maven
+```
+
+- API : <http://localhost:8070> (Swagger : `/swagger-ui/index.html`)
+- Adminer : <http://localhost:8031> — serveur `db`, utilisateur `root`,
+  mot de passe `1234`, base `decoevent`
+- La base est initialisée avec les données de démonstration au premier démarrage
+  (admin / prestataire / client, mot de passe `1234`, et le catalogue d'articles).
+
+Les ports et identifiants se personnalisent dans `infras/.env` (copier
+`infras/.env.example`). Sans ce fichier, les valeurs par défaut du compose
+s'appliquent.
+
+## Développer
+
+Le dossier `Backend/` est monté dans le conteneur. Après une modification Java :
+
+```bash
+docker compose -f infras/compose.yml restart api
+```
+
+Le rechargement automatique de devtools ne se déclenche pas de façon fiable sur
+un bind mount Windows. L'alternative `docker compose -f infras/compose.yml exec api mvn -q compile`
+reste disponible.
+
+Après une modification de `pom.xml` ou du Dockerfile :
+
+```bash
+docker compose -f infras/compose.yml up -d --build
+```
