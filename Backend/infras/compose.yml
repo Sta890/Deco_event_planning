@@ -19,6 +19,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-1234}
     volumes:
       - ../:/app
+      - maven_data:/root/.m2
     tty: true
     networks:
       - app_network
@@ -44,12 +45,13 @@ services:
     image: adminer:latest
     restart: ${ALWAYS_START:-no}
     ports:
-      - "${ADMINER_PORT:-8030}:8080"
+      - "${ADMINER_PORT:-8031}:8080"
     networks:
       - app_network
 
 volumes:
   database_data:
+  maven_data:
 
 networks:
   app_network:
