@@ -17,5 +17,9 @@ spring:
         format_sql: true
 
 app:
+  jwt:
+    # Secret de développement uniquement. En prod, JWT_SECRET est obligatoire
+    # et n'a pas de valeur de repli (voir application-prod.yml).
+    secret: ${JWT_SECRET:decoevent_local_dev_secret_key_2026_very_long_and_secure}
   cors:
     allowed-origins: ${CORS_ORIGIN:http://localhost:4200}

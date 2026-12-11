@@ -64,6 +64,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneral(Exception ex) {
+        // On journalise la cause complète côté serveur, sans jamais l'exposer au client.
+        log.error("Erreur interne non gérée", ex);
         return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne du serveur");
     }
     @ExceptionHandler(DataIntegrityViolationException.class)

@@ -17,10 +17,14 @@ docker compose -f infras/compose.yml down -v         # arrêter et effacer base 
 - La base est initialisée avec les données de démonstration au premier démarrage
   (admin / prestataire / client, mot de passe `1234`, et le catalogue d'articles).
 
-Les ports se personnalisent dans `infras/.env` (copier `infras/.env.example`).
-Sans ce fichier, les valeurs par défaut du compose s'appliquent. Le mot de passe
-root `DB_PASSWORD` est appliqué à la première initialisation de la base ; le
-changer ensuite nécessite `docker compose -f infras/compose.yml down -v`.
+Les ports et le secret JWT de développement se personnalisent dans `infras/.env`
+(copier `infras/.env.example`). Sans ce fichier, les valeurs par défaut du compose
+s'appliquent. Le mot de passe root `DB_PASSWORD` est appliqué à la première
+initialisation de la base ; le changer ensuite nécessite
+`docker compose -f infras/compose.yml down -v`.
+
+En production, `JWT_SECRET` est obligatoire : l'application refuse de démarrer
+sans lui (aucune valeur de repli).
 
 ## Développer
 
@@ -39,3 +43,15 @@ Après une modification de `pom.xml` ou du Dockerfile :
 ```bash
 docker compose -f infras/compose.yml up -d --build
 ```
+
+## Démonstration
+
+Les scripts de préparation et de vérification sont dans `scripts/` :
+
+```powershell
+.\scripts\demo-reset.ps1
+.\scripts\demo-smoke.ps1
+```
+
+Voir [`../scripts/README.md`](../scripts/README.md) pour le détail
+(réinitialisation, parcours de bout en bout, backup/restore).

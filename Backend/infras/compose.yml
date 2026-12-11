@@ -17,6 +17,7 @@ services:
       DB_URL: "jdbc:mysql://db:3306/${DB_NAME:-decoevent}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-1234}
+      JWT_SECRET: ${JWT_SECRET:-decoevent_local_dev_secret_key_2026_very_long_and_secure}
     volumes:
       - ../:/app
       - maven_data:/root/.m2

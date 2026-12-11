@@ -5,7 +5,9 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:decoevent_secret_key_2026_very_long_and_secure}
+    # Aucun secret par défaut ici : chaque profil doit fournir le sien.
+    # local/test ont une valeur de développement ; prod exige JWT_SECRET.
+    secret: ${JWT_SECRET}
     expiration: 86400000
 
 server:
