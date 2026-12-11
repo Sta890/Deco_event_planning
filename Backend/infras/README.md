@@ -12,12 +12,15 @@ docker compose -f infras/compose.yml down -v         # arrêter et effacer base 
 - API : <http://localhost:8070> (Swagger : `/swagger-ui/index.html`)
 - Adminer : <http://localhost:8031> — serveur `db`, utilisateur `root`,
   mot de passe `1234`, base `decoevent`
+- API et Adminer sont exposés uniquement sur `127.0.0.1` (pas d'accès depuis
+  le réseau local).
 - La base est initialisée avec les données de démonstration au premier démarrage
   (admin / prestataire / client, mot de passe `1234`, et le catalogue d'articles).
 
-Les ports et identifiants se personnalisent dans `infras/.env` (copier
-`infras/.env.example`). Sans ce fichier, les valeurs par défaut du compose
-s'appliquent.
+Les ports se personnalisent dans `infras/.env` (copier `infras/.env.example`).
+Sans ce fichier, les valeurs par défaut du compose s'appliquent. Le mot de passe
+root `DB_PASSWORD` est appliqué à la première initialisation de la base ; le
+changer ensuite nécessite `docker compose -f infras/compose.yml down -v`.
 
 ## Développer
 

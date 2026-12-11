@@ -98,7 +98,7 @@ git commit -m "build: add development Docker image for backend"
 
 **Interfaces:**
 - Consumes: l'image de la tâche 1 (`target: dev`, Dockerfile `infras/Dockerfile`), le profil Spring `local`, les variables `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` déjà lues par `application-local.yml`.
-- Produces: services `api` (8070), `db` (MySQL 8.0, non publié), `adminer` (8031) sur `app_network`; volumes nommés `database_data` et `maven_data`; variables d'environnement `HTTP_PORT`, `ADMINER_PORT`, `ALWAYS_START`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
+- Produces: services `api` (8070), `db` (MySQL 8.0, non publié), `adminer` (8031) sur `app_network`; volumes nommés `database_data` et `maven_data`; variables d'environnement `HTTP_PORT`, `ADMINER_PORT`, `ALWAYS_START`, `DB_NAME`, `DB_PASSWORD` (utilisateur MySQL fixé à `root`).
 
 - [ ] **Step 1: Vérifier que la configuration échoue (fichier absent)**
 
@@ -122,7 +122,7 @@ services:
       dockerfile: infras/Dockerfile
       target: dev
     ports:
-      - "${HTTP_PORT:-8070}:8070"
+      - "127.0.0.1:${HTTP_PORT:-8070}:8070"
     depends_on:
       db:
         condition: service_healthy
@@ -130,7 +130,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: local
       DB_URL: "jdbc:mysql://db:3306/${DB_NAME:-decoevent}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-      DB_USERNAME: ${DB_USER:-root}
+      DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-1234}
     volumes:
       - ../:/app
@@ -160,7 +160,7 @@ services:
     image: adminer:latest
     restart: ${ALWAYS_START:-no}
     ports:
-      - "${ADMINER_PORT:-8031}:8080"
+      - "127.0.0.1:${ADMINER_PORT:-8031}:8080"
     networks:
       - app_network
 
@@ -181,7 +181,8 @@ HTTP_PORT=8070
 ADMINER_PORT=8031
 ALWAYS_START=no
 DB_NAME=decoevent
-DB_USER=root
+# Mot de passe root, appliqué à la première initialisation ; le changer
+# ensuite nécessite `docker compose down -v`.
 DB_PASSWORD=1234
 ```
 
@@ -209,7 +210,7 @@ docker compose -f infras/compose.yml config
 ```
 
 Expected, dans la sortie :
-- `api` publie `8070:8070`, `db` ne publie aucun port, `adminer` publie `8031:8080` ;
+- `api` publie `127.0.0.1:8070`, `db` ne publie aucun port, `adminer` publie `127.0.0.1:8031` ;
 - `DB_URL` contient `jdbc:mysql://db:3306/decoevent` et `allowPublicKeyRetrieval=true` ;
 - `db` contient un `healthcheck` et un volume `database_data` ;
 - le réseau est `app_network`.

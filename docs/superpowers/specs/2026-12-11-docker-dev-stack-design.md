@@ -39,6 +39,8 @@ des volumes nommés.
 - Profil Spring `local`, base `decoevent`, `root` / `1234`.
 - Le port backend reste `8070` pour que le proxy Angular existant continue de
   fonctionner.
+- L'API et Adminer ne sont publiés que sur `127.0.0.1` (pas d'exposition au
+  réseau local).
 
 ## Approches considérées
 
@@ -58,8 +60,10 @@ L'approche 2 a été écartée pour la boucle de développement quotidienne.
 - Volume `maven_data` sur `/root/.m2` pour conserver les dépendances Maven entre
   les recréations du conteneur `api`.
 - Healthcheck MySQL + `depends_on: condition: service_healthy`.
-- Port 3306 non publié ; Adminer sur `8031` (8030 est occupé par la stack
-  medexys déjà lancée sur la machine).
+- Port 3306 non publié ; API et Adminer liés à `127.0.0.1` ; Adminer sur `8031`
+  (8030 est occupé par la stack medexys déjà lancée sur la machine).
+- L'utilisateur MySQL est `root` (pas de compte applicatif séparé en dev). Le
+  mot de passe n'est appliqué qu'à la première initialisation du volume.
 - Le backend est joignable sur `8070` (hôte).
 - `DataInitializer` remplit la base au premier démarrage.
 - `Backend/Dockerfile` (production, Render) reste inchangé.
