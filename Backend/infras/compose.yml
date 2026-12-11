@@ -1,0 +1,55 @@
+name: decoevent-backend
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infras/Dockerfile
+      target: dev
+    ports:
+      - "${HTTP_PORT:-8070}:8070"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: ${ALWAYS_START:-no}
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: "jdbc:mysql://db:3306/${DB_NAME:-decoevent}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      DB_USERNAME: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-1234}
+    volumes:
+      - ../:/app
+    tty: true
+    networks:
+      - app_network
+
+  db:
+    image: mysql:8.0
+    restart: ${ALWAYS_START:-no}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-1234}
+      MYSQL_DATABASE: ${DB_NAME:-decoevent}
+    volumes:
+      - database_data:/var/lib/mysql:rw
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - app_network
+
+  adminer:
+    image: adminer:latest
+    restart: ${ALWAYS_START:-no}
+    ports:
+      - "${ADMINER_PORT:-8030}:8080"
+    networks:
+      - app_network
+
+volumes:
+  database_data:
+
+networks:
+  app_network:
