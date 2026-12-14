@@ -1,4 +1,4 @@
-# Déploiement — Render + MySQL Aiven + Netlify
+# Déploiement — Render + PostgreSQL Render + Netlify
 
 L'application se déploie en trois briques :
 
@@ -12,14 +12,15 @@ Netlify (Angular 21)
     ▼
 Render (Spring Boot, Docker)
   https://decoevent-backend.onrender.com
-    │
+    │  réseau privé Render
     ▼
-MySQL externe (Aiven / TiDB / Clever Cloud)
+PostgreSQL managé Render
+  (decoevent-db, région francfort)
 ```
 
 - **Backend** : Render, Web Service Docker (`render.yaml`).
 - **Frontend** : Netlify, site statique (`netlify.toml`).
-- **Base** : MySQL externe, car Render ne propose que PostgreSQL en base managée.
+- **Base** : PostgreSQL managé Render, créé par le même Blueprint.
 
 > Le proxy Netlify `/api/*` évite toute URL de backend en dur et toute requête
 > cross-origin dans le navigateur. Le frontend appelle simplement `/api`.
@@ -30,34 +31,40 @@ MySQL externe (Aiven / TiDB / Clever Cloud)
 
 1. Compte **Render** (<https://render.com>).
 2. Compte **Netlify** (<https://netlify.com>).
-3. Compte **Aiven** (<https://aiven.io>) — ou TiDB Cloud / Clever Cloud.
-4. Dépôt GitHub `Sta890/Deco_event_planning` accessible.
-5. Node **22** en local pour tester le build (facultatif).
+3. Dépôt GitHub `Sta890/Deco_event_planning` accessible.
+4. Node **22** en local pour tester le build (facultatif).
+
+Aucun compte de base externe n'est nécessaire : Render crée la base PostgreSQL
+et injecte automatiquement ses identifiants dans le backend.
 
 ---
 
-## 1. Créer la base MySQL sur Aiven
+## 1. Base PostgreSQL Render
 
-> Render ne propose que PostgreSQL. L'application étant en MySQL, la base doit
-> être externe. Aiven propose un MySQL gratuit sans limite de durée.
+`render.yaml` déclare :
 
-1. Créer un compte sur <https://console.aiven.io/signup>.
-2. **Create service** → **MySQL** → plan **Free**.
-3. Choisir une région européenne proche de `frankfurt` (région Render).
-4. Attendre que le service soit `RUNNING`.
-5. Onglet **Users** : noter **host**, **port**, **user** (`avnadmin`) et **password**.
-6. Onglet **Networking** → **Add IP address** → `0.0.0.0/0`
-   (Render n'a pas d'IP de sortie fixe sur l'offre gratuite).
-7. La base par défaut s'appelle **`defaultdb`**. Le port n'est pas 3306.
+- une base **`decoevent-db`** (plan gratuit, région `frankfurt`) ;
+- une base logique **`decoevent`** et un utilisateur **`decoevent`**.
 
-URL JDBC à utiliser sur Render :
+Render injecte `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` et `DB_PASSWORD`
+depuis la base vers le service via `fromDatabase`. Le profil
+`application-prod.yml` reconstruit l'URL JDBC :
 
 ```text
-jdbc:mysql://HOST:PORT/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&allowPublicKeyRetrieval=true
+jdbc:postgresql://DB_HOST:DB_PORT/DB_NAME
 ```
 
-> Aiven impose TLS : `sslMode=REQUIRED` est obligatoire. Le service gratuit peut
-> être mis en veille après une longue inactivité : le rallumer avant une démo.
+Le backend utilise `org.postgresql.Driver` et
+`org.hibernate.dialect.PostgreSQLDialect` (définis dans `render.yaml`).
+
+> PostgreSQL **est** une base SQL, comme MySQL : SQL est le langage, MySQL et
+> PostgreSQL sont deux moteurs. Le code métier repose sur JPA/Hibernate et ne
+> change pas. Le développement local reste en MySQL ; seul le profil `prod`
+> utilise PostgreSQL. Aucune migration de données n'est nécessaire pour la
+> démo : la base Render est créée vide puis remplie par le seed.
+
+> La base gratuite Render offre 1 Go. Consulter la console Render pour les
+> limites de durée de l'offre gratuite avant une démonstration importante.
 
 ---
 
@@ -82,28 +89,27 @@ puis relancer `git push`. Le dépôt est `https://github.com/Sta890/Deco_event_p
 ## 3. Déployer le backend sur Render
 
 1. Render → **New +** → **Blueprint** → sélectionner le dépôt GitHub.
-2. Render lit `render.yaml` et propose le service **`decoevent-backend`**.
-3. Renseigner les variables `sync: false` (connexion MySQL) :
-
-| Variable | Valeur |
-|---|---|
-| `DB_URL` | `jdbc:mysql://HOST:PORT/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&allowPublicKeyRetrieval=true` |
-| `DB_USERNAME` | utilisateur Aiven (`avnadmin`) |
-| `DB_PASSWORD` | mot de passe Aiven |
-
-`CORS_ORIGIN` est déjà préconfiguré dans `render.yaml` à
-`https://decoevent-demo.netlify.app`. Les autres variables :
+2. Render lit `render.yaml` et propose :
+   - la base **`decoevent-db`** ;
+   - le service **`decoevent-backend`**.
+3. Aucune variable de connexion à saisir : les identifiants PostgreSQL sont
+   injectés depuis la base via `fromDatabase`. Les variables déjà définies :
 
 | Variable | Valeur |
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | `prod` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | injectés par la base Render |
+| `DB_USERNAME`, `DB_PASSWORD` | injectés par la base Render |
+| `DB_DRIVER` | `org.postgresql.Driver` |
+| `DB_DIALECT` | `org.hibernate.dialect.PostgreSQLDialect` |
 | `JWT_SECRET` | généré automatiquement par Render |
 | `CORS_ORIGIN` | `https://decoevent-demo.netlify.app` |
 | `DDL_AUTO` | `update` au premier déploiement |
 | `DATA_INITIALIZER_ENABLED` | `true` pour la démo |
 | `SWAGGER_ENABLED` | `false` |
 
-4. **Apply** puis attendre la fin du build et du health check.
+4. **Apply** puis attendre la création de la base, la fin du build Docker et le
+   health check.
 5. Noter l'URL du service, normalement :
    `https://decoevent-backend.onrender.com`.
 
@@ -237,34 +243,15 @@ gratuite). Le script attend jusqu'à 90 s par requête.
 
 ## 7. Données de démonstration
 
-Deux approches :
-
-### A. Seed automatique (recommandé)
+### Seed automatique (recommandé)
 
 Laisser `DATA_INITIALIZER_ENABLED=true` au premier démarrage. Le seed crée les
 trois comptes, un client, une prestation, un devis, une facture et six articles.
 Il est idempotent : les démarrages suivants ne dupliquent rien.
 
-### B. Importer un dump local (facultatif)
-
-Le dump local `Backend/backups/*.sql` créé par `demo-backup.ps1` contient
-`CREATE DATABASE` ; pour Aiven, produire un dump sans création de base :
-
-```powershell
-cd Backend
-docker compose -f infras/compose.yml exec -T -e MYSQL_PWD=1234 db `
-  mysqldump -uroot --single-transaction --quick decoevent > decoevent-aiven.sql
-```
-
-Puis importer dans `defaultdb` :
-
-```powershell
-mysql -h HOST -P PORT -u avnadmin -p --ssl-mode=REQUIRED `
-  --default-character-set=utf8mb4 defaultdb < decoevent-aiven.sql
-```
-
-> Le seed est plus simple pour une première démo. L'import est utile si tu veux
-> retrouver exactement les 3 devis / 3 factures de la démo locale.
+> Le dump local `Backend/backups/*.sql` est un dump **MySQL**. Il ne doit pas
+> être importé tel quel dans PostgreSQL. Pour la démo cloud, utiliser le seed ;
+> le dump local reste utile pour restaurer la base MySQL de développement.
 
 ---
 
@@ -278,9 +265,10 @@ mysql -h HOST -P PORT -u avnadmin -p --ssl-mode=REQUIRED `
 | Premier appel très lent (~50 s) | Veille Render gratuit | Normal, ou ping automatique |
 | `/api` en 404/502 depuis Netlify | URL Render erronée dans `netlify.toml` | Corriger `to`, redéployer Netlify |
 | Erreur CORS | `CORS_ORIGIN` ≠ URL Netlify exacte | Mettre l'URL sans slash final, redéployer Render |
-| `Communications link failure` | Aiven éteint ou IP non autorisée | Power on + `0.0.0.0/0` |
-| `Access denied for user` | Identifiants Aiven erronés | Vérifier `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` |
-| `Public Key Retrieval` / SSL | Paramètres JDBC manquants | Ajouter `sslMode=REQUIRED&allowPublicKeyRetrieval=true` |
+| `Connection refused` vers PostgreSQL | Base Render encore en création | Attendre que `decoevent-db` soit `Available`, puis redéployer |
+| `password authentication failed for user` | Identifiants injectés obsolètes | Resynchroniser le Blueprint ou recréer les variables `fromDatabase` |
+| `FATAL: database "..." does not exist` | `databaseName` différent | Vérifier `decoevent-db` et la variable `DB_NAME` |
+| `SSL required` sur une base externe | PostgreSQL externe impose TLS | Ajouter `?sslmode=require` à `DB_URL` |
 | Aucun compte pour se connecter | Base vide + seed désactivé | `DATA_INITIALIZER_ENABLED=true`, redéployer |
 | Build Netlify : `npm ci` échoue | Lockfile désynchronisé | `npm install`, committer `package-lock.json` |
 | Build Netlify local : `EPERM ... node_modules` | Fichier verrouillé sous Windows | Fermer les processus Node ou déployer le build déjà fait avec `--dir` |
@@ -300,11 +288,16 @@ Render ne propose pas de runtime Java natif. `Backend/Dockerfile` compile le
 projet avec Maven puis copie le jar dans une image JRE 17 Alpine. Le contexte de
 build est `Backend/`.
 
-### Pourquoi une base MySQL externe ?
+### Pourquoi PostgreSQL sur Render ?
 
-Render ne fournit que PostgreSQL en base managée. Le code et les tests sont
-MySQL ; la base est donc créée chez Aiven (ou TiDB/Clever Cloud) et Render s'y
-connecte via `DB_URL`.
+Render fournit PostgreSQL en base managée, dans la même région et sur le même
+réseau privé que le service. Le Blueprint crée la base et injecte ses
+identifiants, ce qui évite un compte externe et une connexion publique.
+
+PostgreSQL et MySQL parlent tous les deux SQL, mais utilisent des pilotes et des
+dialectes Hibernate différents. Le code métier repose sur JPA et reste portable.
+Le pilote `postgresql` a été ajouté au `pom.xml`, et le profil `prod` sélectionne
+le dialecte PostgreSQL. Le développement local et les tests restent en MySQL.
 
 ### Pourquoi le proxy Netlify ?
 
@@ -332,9 +325,11 @@ durable, ajouter Flyway/Liquibase et repasser à `validate`.
 
 ### Offres gratuites
 
-- Render : le service s'endort après 15 min sans trafic ; premier appel ~50 s.
-- Render : 0,1 CPU / 512 Mo ; le Dockerfile limite la JVM à 70 % de la RAM.
-- Aiven : MySQL gratuit, mais service mis en veille après inactivité.
+- Render web : le service s'endort après 15 min sans trafic ; premier appel ~1 min.
+- Render web : 0,1 CPU / 512 Mo ; le Dockerfile limite la JVM à 70 % de la RAM.
+- Render Postgres gratuit : 1 Go, **expire 30 jours après sa création** ; un seul
+  free Postgres par workspace. Pour une démo au-delà, prévoir un plan payant ou
+  recréer la base (le seed recrée les données de démonstration).
 - Netlify : sites statiques gratuits, pas de mise en veille.
 
 ### Développement local inchangé

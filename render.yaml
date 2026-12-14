@@ -1,10 +1,16 @@
-# Blueprint Render : backend Spring Boot uniquement.
+# Blueprint Render : backend Spring Boot + base PostgreSQL managée.
 #
-# La base MySQL est externe (Aiven, TiDB Cloud, Clever Cloud...) car Render ne
-# propose que PostgreSQL en base managée. Le frontend Angular est déployé
-# séparément sur Netlify (voir netlify.toml et DEPLOY.md).
+# La base PostgreSQL est créée par Render dans la même région que le backend ;
+# le frontend Angular est déployé séparément sur Netlify (voir netlify.toml).
 #
 # Mise en place : Render > New + > Blueprint > sélectionner ce dépôt > Apply.
+
+databases:
+  - name: decoevent-db
+    plan: free
+    region: frankfurt
+    databaseName: decoevent
+    user: decoevent
 
 services:
   - type: web
@@ -20,16 +26,32 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
 
-      # --- MySQL externe (Aiven / TiDB / Clever Cloud) ---
-      # Renseignées dans le dashboard Render au moment de l'Apply.
-      # Exemple Aiven :
-      # jdbc:mysql://HOST:PORT/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&allowPublicKeyRetrieval=true
-      - key: DB_URL
-        sync: false
+      # --- PostgreSQL managé Render ---
+      # Les identifiants sont injectés depuis la base du Blueprint.
+      - key: DB_HOST
+        fromDatabase:
+          name: decoevent-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: decoevent-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: decoevent-db
+          property: database
       - key: DB_USERNAME
-        sync: false
+        fromDatabase:
+          name: decoevent-db
+          property: user
       - key: DB_PASSWORD
-        sync: false
+        fromDatabase:
+          name: decoevent-db
+          property: password
+      - key: DB_DRIVER
+        value: org.postgresql.Driver
+      - key: DB_DIALECT
+        value: org.hibernate.dialect.PostgreSQLDialect
 
       # Généré par Render : le secret JWT n'est jamais en clair dans le dépôt.
       - key: JWT_SECRET
