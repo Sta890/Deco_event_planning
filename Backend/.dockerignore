@@ -1,4 +1,7 @@
 target/
+backups/
+scripts/
+infras/
 .idea/
 .vscode/
 *.iml

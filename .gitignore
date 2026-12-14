@@ -2,4 +2,5 @@ Backend/target/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+.netlify/
 .DS_Store

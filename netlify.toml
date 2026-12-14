@@ -1,0 +1,27 @@
+# Déploiement Netlify du frontend Angular.
+# Monorepo : le site se trouve dans frontend/ (d'où « base »).
+#
+# Le frontend appelle /api (chemin relatif). Netlify proxifie /api/* vers le
+# backend Render : aucune URL de backend en dur, aucune requête cross-origin
+# côté navigateur, donc aucun problème de CORS.
+
+[build]
+  base    = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist/gestion-prestataire/browser"
+
+[build.environment]
+  # Angular 21 exige Node >= 22.12.
+  NODE_VERSION = "22"
+
+# L'ordre compte : la règle /api/* doit passer avant le repli SPA.
+[[redirects]]
+  from   = "/api/*"
+  to     = "https://decoevent-backend.onrender.com/api/:splat"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200

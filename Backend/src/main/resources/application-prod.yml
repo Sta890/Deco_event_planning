@@ -31,9 +31,10 @@ app:
     expiration: ${JWT_EXPIRATION:86400000}
   cors:
     allowed-origins: ${CORS_ORIGIN}
-  # Aucune donnée de démonstration en production.
+  # Seed désactivé par défaut en production. Pour une démo sur base vide,
+  # définir DATA_INITIALIZER_ENABLED=true au premier démarrage, puis false.
   data-initializer:
-    enabled: false
+    enabled: ${DATA_INITIALIZER_ENABLED:false}
 
 # Swagger désactivé par défaut en prod ; activable avec SWAGGER_ENABLED=true.
 springdoc:

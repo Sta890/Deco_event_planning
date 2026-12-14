@@ -31,7 +31,8 @@ function Invoke-Api {
         Uri        = "$BaseUrl$Path"
         Method     = $Method
         Headers    = $headers
-        TimeoutSec = 30
+        # Render gratuit : le premier appel peut prendre ~50 s (reveil).
+        TimeoutSec = 90
     }
 
     if ($null -ne $Body) {
