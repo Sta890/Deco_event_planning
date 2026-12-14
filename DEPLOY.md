@@ -7,7 +7,7 @@ Navigateur
     │
     ▼
 Netlify (Angular 21)
-  https://decoevent.netlify.app
+  https://decoevent-demo.netlify.app
     │  proxy /api/*
     ▼
 Render (Spring Boot, Docker)
@@ -83,21 +83,22 @@ puis relancer `git push`. Le dépôt est `https://github.com/Sta890/Deco_event_p
 
 1. Render → **New +** → **Blueprint** → sélectionner le dépôt GitHub.
 2. Render lit `render.yaml` et propose le service **`decoevent-backend`**.
-3. Renseigner les variables marquées `sync: false` :
+3. Renseigner les variables `sync: false` (connexion MySQL) :
 
 | Variable | Valeur |
 |---|---|
 | `DB_URL` | `jdbc:mysql://HOST:PORT/defaultdb?sslMode=REQUIRED&serverTimezone=UTC&allowPublicKeyRetrieval=true` |
 | `DB_USERNAME` | utilisateur Aiven (`avnadmin`) |
 | `DB_PASSWORD` | mot de passe Aiven |
-| `CORS_ORIGIN` | `https://decoevent.netlify.app` (ou l'URL Netlify réelle) |
 
-Les autres variables sont déjà dans `render.yaml` :
+`CORS_ORIGIN` est déjà préconfiguré dans `render.yaml` à
+`https://decoevent-demo.netlify.app`. Les autres variables :
 
 | Variable | Valeur |
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | `prod` |
 | `JWT_SECRET` | généré automatiquement par Render |
+| `CORS_ORIGIN` | `https://decoevent-demo.netlify.app` |
 | `DDL_AUTO` | `update` au premier déploiement |
 | `DATA_INITIALIZER_ENABLED` | `true` pour la démo |
 | `SWAGGER_ENABLED` | `false` |
@@ -131,6 +132,9 @@ Une fois le schéma stable, repasser `DDL_AUTO` à `validate` (ou ajouter Flyway
 
 ## 4. Déployer le frontend sur Netlify
 
+Le site **`decoevent-demo`** existe déjà et a reçu un premier déploiement :
+<https://decoevent-demo.netlify.app>.
+
 Le fichier `netlify.toml` à la racine contient déjà :
 
 - `base = "frontend"` ;
@@ -140,22 +144,26 @@ Le fichier `netlify.toml` à la racine contient déjà :
 - proxy `/api/*` vers `https://decoevent-backend.onrender.com/api/:splat` ;
 - repli SPA vers `index.html`.
 
-### Option A — Import Git (recommandé pour les déploiements automatiques)
+### Option A — Connecter le dépôt GitHub au site existant (recommandé)
 
-1. Netlify → **Add new site** → **Import an existing project** → **GitHub**.
-2. Choisir `Sta890/Deco_event_planning`.
-3. Branche de production : **`main`**.
-4. Laisser les champs vides : `netlify.toml` fournit commande, dossier et Node.
-5. **Deploy site**.
-6. Noter l'URL, par exemple `https://decoevent.netlify.app`.
+1. Netlify → projet **`decoevent-demo`** → **Site configuration**.
+2. **Build & deploy** → **Continuous deployment** → **Link repository**.
+3. Choisir GitHub → `Sta890/Deco_event_planning`.
+4. Branche de production : **`main`**.
+5. Laisser les champs vides : `netlify.toml` fournit commande, dossier et Node.
+6. Les prochains `git push` sur `main` déclenchent le déploiement.
 
-### Option B — CLI Netlify
+### Option B — CLI Netlify (déploiement manuel)
 
 ```powershell
-netlify sites:create --name decoevent --account-slug sta890
-netlify link --id <SITE_ID>
-netlify deploy --build --prod
+netlify link --id e191e5c9-6980-409b-899a-8e2566c5116a
+npm --prefix frontend run build
+netlify deploy --dir "frontend/dist/gestion-prestataire/browser" --no-build --prod
 ```
+
+> Sur un environnement propre, `netlify deploy --build --prod` fonctionne aussi.
+> Sous Windows, si `npm ci` échoue avec `EPERM ... node_modules`, fermer les
+> processus Node puis déployer le dossier déjà construit avec `--dir`.
 
 ### Si l'URL du backend Render change
 
@@ -176,14 +184,16 @@ Même si le proxy Netlify évite le CORS dans le navigateur, le backend doit
 connaître l'origine du frontend pour les appels directs et les contrôles de
 sécurité.
 
-1. Noter l'URL Netlify exacte, sans slash final.
-2. Render → `decoevent-backend` → **Environment** → `CORS_ORIGIN` → enregistrer.
-3. Render redéploie automatiquement.
+1. Vérifier que `CORS_ORIGIN` vaut bien `https://decoevent-demo.netlify.app`
+   (déjà préconfiguré dans `render.yaml`).
+2. Si le site Netlify est renommé, mettre à jour cette valeur dans
+   Render → **Environment**.
+3. Render redéploie automatiquement après enregistrement.
 
 Plusieurs origines sont possibles, séparées par des virgules :
 
 ```text
-https://decoevent.netlify.app,http://localhost:4200
+https://decoevent-demo.netlify.app,http://localhost:4200
 ```
 
 > `CORS_ORIGIN` est **obligatoire** : le profil prod utilise `${CORS_ORIGIN}`
@@ -199,13 +209,13 @@ Invoke-RestMethod "https://decoevent-backend.onrender.com/api/health"
 # -> status = UP
 
 # Backend via le proxy Netlify
-Invoke-RestMethod "https://decoevent.netlify.app/api/health"
+Invoke-RestMethod "https://decoevent-demo.netlify.app/api/health"
 # -> status = UP
 ```
 
 Puis :
 
-1. Ouvrir `https://decoevent.netlify.app`.
+1. Ouvrir `https://decoevent-demo.netlify.app`.
 2. Se connecter avec un compte de démonstration.
 3. Vérifier le portail client et le dashboard prestataire/admin.
 
@@ -273,6 +283,8 @@ mysql -h HOST -P PORT -u avnadmin -p --ssl-mode=REQUIRED `
 | `Public Key Retrieval` / SSL | Paramètres JDBC manquants | Ajouter `sslMode=REQUIRED&allowPublicKeyRetrieval=true` |
 | Aucun compte pour se connecter | Base vide + seed désactivé | `DATA_INITIALIZER_ENABLED=true`, redéployer |
 | Build Netlify : `npm ci` échoue | Lockfile désynchronisé | `npm install`, committer `package-lock.json` |
+| Build Netlify local : `EPERM ... node_modules` | Fichier verrouillé sous Windows | Fermer les processus Node ou déployer le build déjà fait avec `--dir` |
+| 401 / redirection login Netlify | SSO/accès visiteur activé sur le site | Désactiver le SSO du site (déjà fait pour `decoevent-demo`) |
 | Build Netlify : Node trop ancien | `NODE_VERSION` absent | Vérifier `NODE_VERSION = "22"` dans `netlify.toml` |
 | 404 sur une route Angular après F5 | Repli SPA absent | Garder `/api/*` avant `/*` dans `netlify.toml` |
 | `CORS_ORIGIN` non résolu au démarrage | Variable absente sur Render | La renseigner dans Environment |

@@ -36,9 +36,9 @@ services:
         generateValue: true
 
       # URL exacte du frontend Netlify, sans slash final.
-      # Exemple : https://decoevent.netlify.app
+      # Site de démo déjà créé : https://decoevent-demo.netlify.app
       - key: CORS_ORIGIN
-        sync: false
+        value: https://decoevent-demo.netlify.app
 
       # Au premier déploiement la base est vide : "update" crée les tables.
       # Une fois le schéma stable, repasser à "validate" (ou ajouter Flyway).
